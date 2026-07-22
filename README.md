@@ -1,4 +1,4 @@
-# Shkolla — Student Management System
+# Student Management System
 
 A web application for managing student records, built with PHP and MySQL.
 
