@@ -1,0 +1,2 @@
+# These files are includes only and must never be requested directly.
+Require all denied

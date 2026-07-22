@@ -1,37 +1,29 @@
 <?php
-session_start();
+/** Create a new student. */
+declare(strict_types=1);
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/src/students.php';
+require_login();
 
-if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
-    exit();
-}
-
-require_once 'connect-db.php';
-
-$error = '';
+$errors = [];
+$values = ['firstname' => '', 'lastname' => '', 'age' => '', 'email' => '', 'class' => '', 'status' => 'active'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $firstname = trim($_POST['firstname'] ?? '');
-    $lastname  = trim($_POST['lastname']  ?? '');
-    $age       = (int)($_POST['age']      ?? 0);
+    verify_csrf();
+    // Keep what the user typed so the form can be redisplayed.
+    $values = array_merge($values, array_intersect_key($_POST, $values));
+    [$student, $errors] = validate_student($_POST);
 
-    if ($firstname === '' || $lastname === '' || $age <= 0) {
-        $error = 'GABIM: Plotesoji te gjitha fushat sakte!';
-    } elseif ($age < 5 || $age > 100) {
-        $error = 'GABIM: Mosha duhet te jete ndermjet 5 dhe 100.';
-    } else {
-        $stmt = $conn->prepare(
-            "INSERT INTO players (firstname, lastname, age) VALUES (?, ?, ?)"
-        );
-        $stmt->bind_param("ssi", $firstname, $lastname, $age);
-
-        if ($stmt->execute()) {
-            header("Location: view.php?msg=Studenti+u+shtua+me+sukses");
-            exit();
-        } else {
-            $error = 'Shtimi deshtoi. Provo perseri.';
+    if ($student !== null) {
+        try {
+            $id = create_student($conn, $student);
+            audit('create', $id, "Krijoi studentin {$student['firstname']} {$student['lastname']}");
+            set_flash('Studenti u shtua me sukses.');
+            redirect('view.php');
+        } catch (mysqli_sql_exception $e) {
+            error_log('Create student failed: ' . $e->getMessage());
+            $errors['general'] = 'Shtimi deshtoi. Provoni perseri.';
         }
-        $stmt->close();
     }
 }
 ?>
@@ -55,36 +47,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <div class="card form-card">
     <div class="card-header">Informacioni i studentit</div>
     <div class="card-body">
-
-      <?php if ($error): ?>
-        <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
+      <?php if ($errors): ?>
+        <div class="alert alert-danger" role="alert">
+          <?= e($errors['general'] ?? 'Ju lutem korrigjoni gabimet e shenuara me poshte.') ?>
+        </div>
       <?php endif; ?>
 
-      <form method="POST" action="new.php">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="firstname">Emri *</label>
-            <input type="text" id="firstname" name="firstname" class="form-control"
-                   placeholder="p.sh. Arta"
-                   value="<?= htmlspecialchars($_POST['firstname'] ?? '') ?>" required>
-          </div>
-          <div class="form-group">
-            <label for="lastname">Mbiemri *</label>
-            <input type="text" id="lastname" name="lastname" class="form-control"
-                   placeholder="p.sh. Hoxha"
-                   value="<?= htmlspecialchars($_POST['lastname'] ?? '') ?>" required>
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="age">Mosha *</label>
-          <input type="number" id="age" name="age" class="form-control"
-                 placeholder="p.sh. 16" min="5" max="100"
-                 value="<?= htmlspecialchars($_POST['age'] ?? '') ?>" required>
-        </div>
-        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1rem;">* jane te detyruara</p>
+      <form method="POST" action="new.php" novalidate>
+        <?= csrf_field() ?>
+        <?php include '_form_fields.php'; ?>
         <button type="submit" class="btn btn-success btn-full">Shto Studentin</button>
       </form>
-
     </div>
   </div>
 </div>
