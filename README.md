@@ -2,9 +2,6 @@
 
 A web application for managing student records, built with PHP and MySQL.
 
-Shkolla lets a school keep track of its students: who is enrolled, which class
-they are in, and whether they are active or graduated. Staff sign in with their
-own accounts, and every change is recorded so it is always clear who did what.
 
 ---
 
